@@ -1,0 +1,92 @@
+# A股量化程序配置文件
+
+# 数据源选择: tushare / akshare
+data_source: akshare
+
+tushare:
+  token: "48531f34c57e733f7136af58deddb833b657977ec3406033cda5eb8a"
+  adj: "qfq"  # qfq=前复权, hfq=后复权
+
+# Akshare（免费开源，无需token）
+akshare:
+  adj: "qfq"  # qfq=前复权, hfq=后复权
+
+db:
+  url: "sqlite:///quant.db"
+
+# 因子配置（10 核心因子）
+factors:
+  # 分组权重（质量/成长/估值/动量/风险 五大类，和应为 1）
+  weights:
+    quality: 0.25     # 质量：ROE + 经营现金流/净利润
+    growth: 0.15      # 成长：净利润增长率
+    value: 0.20       # 估值：PE + PB
+    momentum: 0.25    # 动量：BIAS20 + 60日动量 + 成交额趋势
+    risk: 0.15        # 风险：波动率 + 市值
+
+  # 组内因子权重（可选，不设置则组内等权）
+  factor_weights:
+    quality:
+      roe: 0.6
+      ocf_to_np: 0.4
+    value:
+      pe: 0.6
+      pb: 0.4
+    momentum:
+      bias20: 0.3
+      momentum60: 0.4
+      amount_trend: 0.3
+    risk:
+      volatility20: 0.6
+      market_cap: 0.4
+
+  # 技术因子参数
+  technical:
+    bias_period: 20
+    momentum_period: 60
+    volatility_period: 20
+    amount_short: 5
+    amount_long: 20
+
+  # 因子预处理参数
+  preprocess:
+    n_mad: 3.0                  # MAD 去极值倍数
+    industry_neutralization: true   # 行业中性化
+    market_cap_neutralization: true # 市值中性化
+
+  # 财务数据缓存（季度数据，无需每日刷新）
+  financial_cache_days: 7        # 缓存有效期（天），超期重新抓取
+
+  # 选股过滤
+  selection:
+    top_n: 100              # 输出前 N 只
+    min_turnover: 5000000  # 最小成交额（元）
+    exclude_st: true       # 排除 ST 股
+    exclude_new: 60        # 排除上市不足 N 天
+    min_pe: 0              # PE 下限（0 不限制）
+    max_pe: 300            # PE 上限（300 倍以上排除）
+
+# 调度器
+scheduler:
+  daily_run: "16:30"
+  timezone: "Asia/Shanghai"
+
+# API
+api:
+  host: "0.0.0.0"
+  port: 8000
+
+# 个股行情同步（独立于全局 data_source）
+sync:
+  data_source: akshare        # 同步专用数据源（akshare/tushare）
+  adj: "qfq"                  # 复权方式
+  retry:
+    max_attempts: 3           # 单分片最大重试次数
+    backoff: 2.0              # 指数退避基数（秒）
+  chunk_days: 90              # 每个分片的日历天数（约 60 交易日）
+  inter_chunk_sleep: 0.5      # 分片间休眠（秒）
+  db_lock_retry: 3            # "database is locked" 重试次数
+  db_lock_backoff: 1.0        # DB 锁重试退避（秒）
+  max_workers: 2              # 后台线程池大小
+  task_staleness_minutes: 30  # running 任务超时阈值（用于恢复中断任务）
+  scheduler_poll_minutes: 5   # 调度器轮询 due schedules 间隔
